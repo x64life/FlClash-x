@@ -1,0 +1,46 @@
+name: Sync Upstream FlClash
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout FlClash-x
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Add upstream repository
+        run: |
+          git remote add upstream https://github.com/concord-net/FlClash.git
+
+      - name: Fetch upstream
+        run: |
+          git fetch upstream main
+
+      - name: Check and merge upstream
+        run: |
+          git merge --ff-only upstream/main
+
+      - name: Push to origin
+        run: |
+          git push origin main
