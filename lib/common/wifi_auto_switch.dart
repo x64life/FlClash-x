@@ -52,13 +52,15 @@ class HomeNetworkConfig {
   };
 
   factory HomeNetworkConfig.fromJson(Map<String, Object?> json) {
-    List<String> strings(Object? value, List<String> fallback) => value is List
-        ? value
-              .whereType<String>()
-              .map((item) => item.trim())
-              .where((item) => item.isNotEmpty)
-              .toList()
-        : fallback;
+    List<String> strings(Object? value, List<String> fallback) {
+      if (value is! List) return fallback;
+      final result = value
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList();
+      return result.isEmpty ? fallback : result;
+    }
 
     String name(String key, String fallback) =>
         json[key] is String && (json[key] as String).trim().isNotEmpty
