@@ -1,7 +1,9 @@
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
+import 'package:fl_clash/common/wifi_auto_switch.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'generated/config.g.dart';
 
@@ -186,4 +188,37 @@ List<Override> buildConfigOverrides(Config config) {
     excludeSSIDsProvider.overrideWithBuild((_, _) => config.excludeSSIDs),
     tailscaleSettingProvider.overrideWithBuild((_, _) => config.tailscale),
   ];
+}
+
+
+/// User-owned home-network switching configuration, stored independently of
+/// subscription profiles and profile backups.
+final homeNetworkConfigProvider =
+    NotifierProvider<HomeNetworkConfigNotifier, HomeNetworkConfig>(
+  HomeNetworkConfigNotifier.new,
+);
+
+class HomeNetworkConfigNotifier extends Notifier<HomeNetworkConfig> {
+  Future<void>? _loading;
+  bool _loaded = false;
+
+  @override
+  HomeNetworkConfig build() => const HomeNetworkConfig();
+
+  Future<void> load() {
+    if (_loaded) return Future.value();
+    return _loading ??= _load().whenComplete(() {
+      _loading = null;
+    });
+  }
+
+  Future<void> _load() async {
+    state = await preferences.getHomeNetworkConfig();
+    _loaded = true;
+  }
+
+  void update(HomeNetworkConfig value) {
+    state = value;
+    unawaited(preferences.saveHomeNetworkConfig(value));
+  }
 }
