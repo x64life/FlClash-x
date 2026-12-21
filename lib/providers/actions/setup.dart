@@ -28,9 +28,7 @@ class SetupAction extends _$SetupAction
       nativeService.addListener(_homeNetworkListener);
       _homeNetworkListening = true;
       unawaited(nativeService.refreshNetworkStatus());
-      ref.onDispose(
-        () => nativeService.removeListener(_homeNetworkListener),
-      );
+      ref.onDispose(() => nativeService.removeListener(_homeNetworkListener));
     }
   }
 
@@ -762,7 +760,6 @@ class SetupAction extends _$SetupAction
   }
 }
 
-
 class _HomeNetworkServiceListener extends ServiceListener {
   _HomeNetworkServiceListener(this.ref);
 
@@ -788,19 +785,18 @@ class _HomeNetworkServiceListener extends ServiceListener {
       _ => HomeNetworkMode.unknown,
     };
     final outbound = homeNetworkProxyOf(mode, config);
-    final groupExists = ref.read(groupsProvider).any(
-      (group) => group.name == config.proxyGroup,
-    );
+    final groupExists = ref
+        .read(groupsProvider)
+        .any((group) => group.name == config.proxyGroup);
     if (outbound == null ||
         !groupExists ||
         !_guard.shouldApply('${config.proxyGroup}:$outbound')) {
       return;
     }
     unawaited(
-      ref.read(proxiesActionProvider.notifier).changeProxy(
-        groupName: config.proxyGroup,
-        proxyName: outbound,
-      ),
+      ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: config.proxyGroup, proxyName: outbound),
     );
   }
 }

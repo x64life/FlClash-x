@@ -514,9 +514,7 @@ Iterable<PatchEntry> _homeNetworkEntries(HomeNetworkConfig config) {
     if (cidrs.isNotEmpty)
       PatchEntry.prepend(
         ['rules'],
-        [
-          for (final cidr in cidrs) 'IP-CIDR,$cidr,$group,no-resolve',
-        ],
+        [for (final cidr in cidrs) 'IP-CIDR,$cidr,$group,no-resolve'],
       ),
   ];
 }

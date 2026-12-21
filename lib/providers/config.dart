@@ -196,8 +196,8 @@ List<Override> buildConfigOverrides(Config config) {
 /// subscription profiles and profile backups.
 final homeNetworkConfigProvider =
     NotifierProvider<HomeNetworkConfigNotifier, HomeNetworkConfig>(
-  HomeNetworkConfigNotifier.new,
-);
+      HomeNetworkConfigNotifier.new,
+    );
 
 class HomeNetworkConfigNotifier extends Notifier<HomeNetworkConfig> {
   Future<void>? _loading;

@@ -259,10 +259,8 @@ class Service {
       final ssid = data?['ssid'];
       _dispatch(
         'network status',
-        (listener) => listener.onNetworkChanged(
-          transport,
-          ssid is String ? ssid : null,
-        ),
+        (listener) =>
+            listener.onNetworkChanged(transport, ssid is String ? ssid : null),
       );
     } catch (error) {
       commonPrint.log(
