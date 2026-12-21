@@ -668,6 +668,7 @@ class SetupAction extends _$SetupAction
       onUpdated: () async {
         await ref.read(proxiesActionProvider.notifier).reloadGroups();
         await ref.read(providersProvider.notifier).syncProviders();
+        applyHomeNetworkSelection();
       },
       onUnchanged: () =>
           ref.read(proxiesActionProvider.notifier).groupsListed(),
@@ -779,9 +780,12 @@ class _HomeNetworkServiceListener extends ServiceListener {
       _ => HomeNetworkMode.unknown,
     };
     final outbound = homeNetworkProxyOf(mode, config);
+    final groupExists = ref.read(groupsProvider).any(
+      (group) => group.name == config.proxyGroup,
+    );
     if (outbound == null ||
-        !ref.read(groupsProvider).any((group) => group.name == config.proxyGroup) ||
-        !_guard.shouldApply(outbound)) {
+        !groupExists ||
+        !_guard.shouldApply('${config.proxyGroup}:$outbound')) {
       return;
     }
     unawaited(
