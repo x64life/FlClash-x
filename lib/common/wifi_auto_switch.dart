@@ -1,30 +1,89 @@
-/// Policy primitives for the optional home-network proxy auto switch.
+/// Configuration and policy primitives for the optional home-network switch.
 ///
-/// This file deliberately contains no platform or provider dependencies so the
-/// matching and transition decisions can be unit-tested independently.
-const String homeLanProxyGroup = 'Home-LAN';
-const String homeLanDirectOutbound = 'DIRECT';
-const String homeLanWireGuardOutbound = 'Home-WG';
-const String homeLanCidr = '192.168.88.0/24';
+/// Kept independent from platform and provider APIs so matching and transition
+/// decisions can be tested without starting Android services.
+const String defaultHomeNetworkSsid = 'CJ-Home';
+const String defaultHomeLanProxyGroup = 'Home-LAN';
+const String defaultHomeLanDirectOutbound = 'DIRECT';
+const String defaultHomeLanWireGuardOutbound = 'Home-WG';
+const String defaultHomeLanCidr = '192.168.88.0/24';
+
+class HomeNetworkConfig {
+  const HomeNetworkConfig({
+    this.enabled = true,
+    this.homeSsids = const [defaultHomeNetworkSsid],
+    this.lanCidrs = const [defaultHomeLanCidr],
+    this.proxyGroup = defaultHomeLanProxyGroup,
+    this.homeProxy = defaultHomeLanDirectOutbound,
+    this.awayProxy = defaultHomeLanWireGuardOutbound,
+  });
+
+  final bool enabled;
+  final List<String> homeSsids;
+  final List<String> lanCidrs;
+  final String proxyGroup;
+  final String homeProxy;
+  final String awayProxy;
+
+  HomeNetworkConfig copyWith({
+    bool? enabled,
+    List<String>? homeSsids,
+    List<String>? lanCidrs,
+    String? proxyGroup,
+    String? homeProxy,
+    String? awayProxy,
+  }) => HomeNetworkConfig(
+    enabled: enabled ?? this.enabled,
+    homeSsids: homeSsids ?? this.homeSsids,
+    lanCidrs: lanCidrs ?? this.lanCidrs,
+    proxyGroup: proxyGroup ?? this.proxyGroup,
+    homeProxy: homeProxy ?? this.homeProxy,
+    awayProxy: awayProxy ?? this.awayProxy,
+  );
+
+  Map<String, Object?> toJson() => {
+    'enabled': enabled,
+    'home-ssids': homeSsids,
+    'lan-cidrs': lanCidrs,
+    'proxy-group': proxyGroup,
+    'home-proxy': homeProxy,
+    'away-proxy': awayProxy,
+  };
+
+  factory HomeNetworkConfig.fromJson(Map<String, Object?> json) {
+    List<String> strings(Object? value, List<String> fallback) =>
+        value is List
+        ? value.whereType<String>().map((item) => item.trim())
+            .where((item) => item.isNotEmpty).toList()
+        : fallback;
+    String name(String key, String fallback) =>
+        json[key] is String && (json[key] as String).trim().isNotEmpty
+        ? (json[key] as String).trim()
+        : fallback;
+    return HomeNetworkConfig(
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      homeSsids: strings(json['home-ssids'], const [defaultHomeNetworkSsid]),
+      lanCidrs: strings(json['lan-cidrs'], const [defaultHomeLanCidr]),
+      proxyGroup: name('proxy-group', defaultHomeLanProxyGroup),
+      homeProxy: name('home-proxy', defaultHomeLanDirectOutbound),
+      awayProxy: name('away-proxy', defaultHomeLanWireGuardOutbound),
+    );
+  }
+}
 
 enum HomeNetworkMode {
   /// SSID could not be read. Keep the last applied selection.
   unknown,
-
-  /// The configured home SSID is connected.
   home,
-
-  /// A different Wi-Fi network is connected.
   away,
 }
 
 enum HomeNetworkOutbound { direct, wireGuard }
 
-/// Maps an SSID to a safe network state. Null/blank/placeholder SSIDs are
-/// unknown, not away: Android may hide SSID when location permission is absent.
+/// Null/blank/placeholder SSIDs are unknown, not away: Android may hide SSID.
 HomeNetworkMode homeNetworkModeOf({
   required String? ssid,
-  required String homeSsid,
+  required List<String> homeSsids,
 }) {
   final normalized = ssid?.trim();
   if (normalized == null ||
@@ -33,10 +92,16 @@ HomeNetworkMode homeNetworkModeOf({
       normalized == '0x') {
     return HomeNetworkMode.unknown;
   }
-  return normalized == homeSsid.trim()
+  return homeSsids.any((item) => item.trim() == normalized)
       ? HomeNetworkMode.home
       : HomeNetworkMode.away;
 }
+
+/// Compatibility helper for callers that have a single configured SSID.
+HomeNetworkMode homeNetworkModeForSsid({
+  required String? ssid,
+  required String homeSsid,
+}) => homeNetworkModeOf(ssid: ssid, homeSsids: [homeSsid]);
 
 /// Returns null when no switch should be made (unknown SSID).
 HomeNetworkOutbound? homeNetworkOutboundOf(HomeNetworkMode mode) {
@@ -47,14 +112,20 @@ HomeNetworkOutbound? homeNetworkOutboundOf(HomeNetworkMode mode) {
   };
 }
 
-/// A small transition guard used to avoid repeating Core API calls when the
-/// network callback reports the same SSID more than once.
+String? homeNetworkProxyOf(HomeNetworkMode mode, HomeNetworkConfig config) =>
+    switch (mode) {
+      HomeNetworkMode.home => config.homeProxy,
+      HomeNetworkMode.away => config.awayProxy,
+      HomeNetworkMode.unknown => null,
+    };
+
+/// Avoids repeating Core API calls for the same selected outbound.
 class HomeNetworkTransitionGuard {
-  HomeNetworkOutbound? _lastApplied;
+  String? _lastApplied;
 
-  HomeNetworkOutbound? get lastApplied => _lastApplied;
+  String? get lastApplied => _lastApplied;
 
-  bool shouldApply(HomeNetworkOutbound? next) {
+  bool shouldApply(String? next) {
     if (next == null || next == _lastApplied) return false;
     _lastApplied = next;
     return true;
