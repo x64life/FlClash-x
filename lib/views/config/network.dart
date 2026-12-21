@@ -11,6 +11,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/action.dart';
 import 'package:fl_clash/providers/config.dart';
 import 'package:fl_clash/providers/mitm.dart';
+import 'package:fl_clash/plugins/wifi_ssid.dart';
 import 'package:fl_clash/views/config/override.dart';
 import 'package:fl_clash/views/config/tun.dart';
 import 'package:fl_clash/widgets/widgets.dart';
@@ -657,7 +658,17 @@ class HomeNetworkSection extends ConsumerWidget {
         ConfigToggleItem(
           title: (l) => 'Enable',
           selector: homeNetworkConfigProvider.select((state) => state.enabled),
-          onChanged: (ref, enabled) {
+          onChanged: (ref, enabled) async {
+            if (enabled) {
+              final permission = await wifiSsidManager.requestPermission();
+              if (permission != WifiSsidPermission.granted) {
+                dialogs.showBanner(
+                  'Location permission is required to read the Wi-Fi SSID.',
+                  level: BannerLevel.warning,
+                );
+                return;
+              }
+            }
             final current = ref.read(homeNetworkConfigProvider);
             _save(ref, current.copyWith(enabled: enabled));
           },
