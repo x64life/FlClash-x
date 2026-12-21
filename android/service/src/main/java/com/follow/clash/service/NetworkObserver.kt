@@ -1,11 +1,15 @@
 package com.follow.clash.service
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.system.OsConstants
@@ -19,6 +23,8 @@ import java.net.InetAddress
 import java.util.concurrent.CopyOnWriteArraySet
 
 data class PhysicalNetwork(val network: Network, val addresses: Set<String>)
+
+data class NetworkStatus(val transport: String, val ssid: String? = null)
 
 data class AssignedAddress(val address: InetAddress, val prefix: Int, val temporary: Boolean)
 
@@ -54,6 +60,8 @@ object NetworkObserver {
         Handler(HandlerThread("NetworkObserve").apply { start() }.looper)
     }
     private var selected: Network? = null
+    private var selectedCapabilities: NetworkCapabilities? = null
+    private var lastNetworkStatus: NetworkStatus? = null
     private var properties: LinkProperties? = null
     private var sentDns = listOf<String>()
     private var sentNetwork: Network? = null
@@ -74,12 +82,24 @@ object NetworkObserver {
         .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
         .build()
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
+    private val callback = object : ConnectivityManager.NetworkCallback(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) FLAG_INCLUDE_LOCATION_INFO else 0,
+    ) {
         override fun onAvailable(network: Network) {
             handler.post {
                 if (selected != network) {
                     selected = network
+                    selectedCapabilities = null
                     properties = null
+                    schedule()
+                }
+            }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            handler.post {
+                if (selected == network && selectedCapabilities != capabilities) {
+                    selectedCapabilities = capabilities
                     schedule()
                 }
             }
@@ -89,6 +109,7 @@ object NetworkObserver {
             handler.post {
                 if (selected == network) {
                     selected = null
+                    selectedCapabilities = null
                     properties = null
                     schedule()
                 }
@@ -129,11 +150,39 @@ object NetworkObserver {
         handler.postDelayed(update, delay)
     }
 
+    fun currentNetworkStatus(): NetworkStatus {
+        val capabilities = selectedCapabilities
+            ?: selected?.let { connectivity?.getNetworkCapabilities(it) }
+            ?: return NetworkStatus("unknown")
+        return when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                val app = GlobalState.application
+                val fineGranted = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val backgroundGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                    app.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val ssid = if (fineGranted && backgroundGranted) {
+                    val info = capabilities.transportInfo as? WifiInfo
+                    normalizeSsid(info?.ssid)
+                } else null
+                NetworkStatus("wifi", ssid)
+            }
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkStatus("cellular")
+            else -> NetworkStatus("other")
+        }
+    }
+
+    private fun normalizeSsid(value: String?): String? = value?.removeSurrounding("\\\"")?.takeIf {
+        it.isNotBlank() && it != WifiManager.UNKNOWN_SSID && it != "0x"
+    }
+
     private fun publish() {
         val network = selected
         val link = properties ?: network?.let { connectivity?.getLinkProperties(it) }
         val next = network?.let { PhysicalNetwork(it, link?.let(::dialableAddresses).orEmpty()) }
-        if (next != physical) {
+        val status = currentNetworkStatus()
+        val statusChanged = status != lastNetworkStatus
+        lastNetworkStatus = status
+        if (next != physical || statusChanged) {
             physical = next
             listeners.forEach { it() }
         }
