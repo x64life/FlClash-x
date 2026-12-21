@@ -53,13 +53,18 @@ class HomeNetworkConfig {
   factory HomeNetworkConfig.fromJson(Map<String, Object?> json) {
     List<String> strings(Object? value, List<String> fallback) =>
         value is List
-        ? value.whereType<String>().map((item) => item.trim())
-            .where((item) => item.isNotEmpty).toList()
+        ? value
+            .whereType<String>()
+            .map((item) => item.trim())
+            .where((item) => item.isNotEmpty)
+            .toList()
         : fallback;
+
     String name(String key, String fallback) =>
         json[key] is String && (json[key] as String).trim().isNotEmpty
         ? (json[key] as String).trim()
         : fallback;
+
     return HomeNetworkConfig(
       enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
       homeSsids: strings(json['home-ssids'], const [defaultHomeNetworkSsid]),
