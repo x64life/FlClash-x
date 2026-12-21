@@ -1,5 +1,6 @@
 package android.net
 
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import java.net.InetAddress
@@ -28,7 +29,11 @@ class LinkProperties(
 )
 
 class ConnectivityManager {
-    open class NetworkCallback {
+    open class NetworkCallback(val flags: Int = 0) {
+        companion object {
+            const val FLAG_INCLUDE_LOCATION_INFO = 1
+        }
+
         open fun onAvailable(network: Network) {}
         open fun onLosing(network: Network, maxMsToLive: Int) {}
         open fun onLost(network: Network) {}
@@ -78,6 +83,8 @@ class ConnectivityManager {
 
     fun getNetworkCapabilities(network: Network): NetworkCapabilities? = NetworkCapabilities(network.transport)
     fun getLinkProperties(network: Network): LinkProperties? = LinkProperties()
+    fun checkSelfPermission(permission: String): Int = PackageManager.PERMISSION_GRANTED
+    fun <T> getSystemService(serviceClass: Class<T>): T? = null
 
     private fun checkPhysical(request: NetworkRequest) {
         check(request.matches(Network.WIFI) && request.matches(Network.MOBILE))
