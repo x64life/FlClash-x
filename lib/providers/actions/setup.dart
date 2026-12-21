@@ -18,9 +18,22 @@ class SetupAction extends _$SetupAction
   @override
   final _setupScheduler = SerialTaskScheduler();
   late final _runs = RunLedger(() => ref);
+  late final _homeNetworkListener = _HomeNetworkServiceListener(ref);
+  var _homeNetworkListening = false;
 
   void observeService() {
     _android?.observe();
+    final nativeService = service;
+    if (nativeService != null && !_homeNetworkListening) {
+      nativeService.addListener(_homeNetworkListener);
+      _homeNetworkListening = true;
+      ref.onDispose(() => nativeService.removeListener(_homeNetworkListener));
+    }
+  }
+
+  /// Re-evaluate the current network after the user edits home-network rules.
+  void applyHomeNetworkSelection() {
+    _homeNetworkListener.applyCurrent();
   }
 
   DateTime? _confirmedStart;
@@ -736,5 +749,45 @@ class SetupAction extends _$SetupAction
     );
     ref.read(currentProfileIdProvider.notifier).value = fallback.id;
     return fallback;
+  }
+}
+
+
+class _HomeNetworkServiceListener extends ServiceListener {
+  _HomeNetworkServiceListener(this.ref);
+
+  final Ref ref;
+  final HomeNetworkTransitionGuard _guard = HomeNetworkTransitionGuard();
+  String _transport = 'unknown';
+  String? _ssid;
+
+  @override
+  void onNetworkChanged(String transport, String? ssid) {
+    _transport = transport;
+    _ssid = ssid;
+    ref.read(currentSSIDProvider.notifier).value = ssid;
+    applyCurrent();
+  }
+
+  void applyCurrent() {
+    final config = ref.read(homeNetworkConfigProvider);
+    if (!config.enabled) return;
+    final mode = switch (_transport) {
+      'wifi' => homeNetworkModeOf(ssid: _ssid, homeSsids: config.homeSsids),
+      'cellular' || 'other' => HomeNetworkMode.away,
+      _ => HomeNetworkMode.unknown,
+    };
+    final outbound = homeNetworkProxyOf(mode, config);
+    if (outbound == null ||
+        !ref.read(groupsProvider).any((group) => group.name == config.proxyGroup) ||
+        !_guard.shouldApply(outbound)) {
+      return;
+    }
+    unawaited(
+      ref.read(proxiesActionProvider.notifier).changeProxy(
+        groupName: config.proxyGroup,
+        proxyName: outbound,
+      ),
+    );
   }
 }
