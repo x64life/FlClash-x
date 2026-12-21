@@ -182,10 +182,8 @@ class Service {
           if (transport is String) {
             _dispatch(
               'network status',
-              (listener) => listener.onNetworkChanged(
-                transport,
-                data['ssid'] as String?,
-              ),
+              (listener) =>
+                  listener.onNetworkChanged(transport, data['ssid'] as String?),
             );
           }
           break;

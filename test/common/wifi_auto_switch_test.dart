@@ -75,10 +75,7 @@ void main() {
   });
 
   group('homeNetworkProxyOf', () {
-    const config = HomeNetworkConfig(
-      homeProxy: 'LOCAL',
-      awayProxy: 'VPN-OUT',
-    );
+    const config = HomeNetworkConfig(homeProxy: 'LOCAL', awayProxy: 'VPN-OUT');
 
     test('uses configured home and away outbound names', () {
       expect(homeNetworkProxyOf(HomeNetworkMode.home, config), 'LOCAL');
