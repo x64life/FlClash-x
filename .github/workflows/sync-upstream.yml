@@ -28,7 +28,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Fetch upstream and inspect divergence
+      - name: Fetch upstream and inspect history
         id: compare
         shell: bash
         run: |
@@ -36,19 +36,28 @@ jobs:
           git remote add upstream https://github.com/concord-net/FlClash.git
           git fetch origin main
           git fetch upstream main
+          git switch main
+          git reset --hard origin/main
+
           fork_sha="$(git rev-parse origin/main)"
           upstream_sha="$(git rev-parse upstream/main)"
           echo "fork_sha=$fork_sha" >> "$GITHUB_OUTPUT"
           echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
-          if [[ "$fork_sha" == "$upstream_sha" ]]; then
+
+          if [[ "$fork_sha" == "$upstream_sha" ]] || git merge-base --is-ancestor "$upstream_sha" "$fork_sha"; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Fork main already contains the latest upstream main."
             exit 0
           fi
-          if ! git merge-base --is-ancestor "$fork_sha" "$upstream_sha"; then
-            echo "::error title=Upstream divergence::origin/main is not an ancestor of upstream/main. No branch was modified."
+
+          if ! base_sha="$(git merge-base "$fork_sha" "$upstream_sha")"; then
+            echo "::error title=Unrelated histories::Fork main and upstream main have no common ancestor. Manual recovery is required."
             exit 1
           fi
+
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
           echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "Common base: $base_sha"
 
       - name: Create upstream changelog
         if: steps.compare.outputs.changed == 'true'
@@ -62,22 +71,23 @@ jobs:
             echo
             echo "- Source: https://github.com/concord-net/FlClash"
             echo "- Sync time (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
-            echo "- Previous fork commit: ${{ steps.compare.outputs.fork_sha }}"
+            echo "- Fork before sync: ${{ steps.compare.outputs.fork_sha }}"
             echo "- Upstream commit: ${{ steps.compare.outputs.upstream_sha }}"
+            echo "- Common ancestor: ${{ steps.compare.outputs.base_sha }}"
             echo
             echo "## Upstream commits"
             echo
             git log --reverse --format='- %h | %ad | %an | %s' --date=short \
-              "${{ steps.compare.outputs.fork_sha }}..${{ steps.compare.outputs.upstream_sha }}"
+              "${{ steps.compare.outputs.base_sha }}..${{ steps.compare.outputs.upstream_sha }}"
           } > "$log_file"
           echo "CHANGELOG_FILE=$log_file" >> "$GITHUB_ENV"
 
-      - name: Fast-forward fork main
+      - name: Merge upstream into fork main
         if: steps.compare.outputs.changed == 'true'
+        shell: bash
         run: |
           set -euo pipefail
-          git switch main
-          git merge --ff-only upstream/main
+          git merge --no-edit --no-ff upstream/main
           git push origin main
 
       - name: Append changelog to upstream-log branch
@@ -111,9 +121,10 @@ jobs:
           {
             echo "## FlClash upstream sync"
             echo
-            echo "- Fork commit: `${{ steps.compare.outputs.fork_sha }}`"
+            echo "- Fork commit before sync: `${{ steps.compare.outputs.fork_sha }}`"
             echo "- Upstream commit: `${{ steps.compare.outputs.upstream_sha }}`"
-            echo "- Changes detected: `${{ steps.compare.outputs.changed }}`"
+            echo "- Updates detected: `${{ steps.compare.outputs.changed }}`"
+            echo "- Strategy: merge upstream history; preserve fork-only commits."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Notify sync failure
@@ -136,7 +147,7 @@ jobs:
                 "",
                 `Workflow run: ${runUrl}`,
                 "",
-                "Inspect the failed job logs. The workflow never force-pushes divergent history."
+                "The workflow does not force-push or discard fork-only commits. Resolve any merge conflict and rerun."
               ].join("\n");
               if (existing) {
                 await github.rest.issues.createComment({
@@ -154,5 +165,5 @@ jobs:
                 });
               }
             } catch (error) {
-              core.warning(`Could not create/update an Issue. Enable Issues in repository Settings to use issue notifications. Run: ${runUrl}. Cause: ${error.message}`);
+              core.warning(`Could not create/update a GitHub Issue. Enable Issues in repository settings. Run: ${runUrl}. Cause: ${error.message}`);
             }
