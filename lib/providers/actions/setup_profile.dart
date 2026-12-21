@@ -76,7 +76,9 @@ class SetupProfileBuilder {
           authentication: inputs.authentication.credentials,
           exitTargets: setupState.exitTargets,
           mitmModules: setupState.mitmModules,
-          homeNetwork: await _loadHomeNetworkConfig(),
+          homeNetwork: system.isAndroid
+              ? await _loadHomeNetworkConfig()
+              : const HomeNetworkConfig(enabled: false),
           tailscale: await inputs.tailscale.withDefaultHostname(
             () => _ref.read(tailnetDefaultHostnameProvider.future),
           ),
