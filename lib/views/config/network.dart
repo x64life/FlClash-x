@@ -664,7 +664,7 @@ class HomeNetworkSection extends ConsumerWidget {
               if (permission != WifiSsidPermission.granted) {
                 dialogs.showBanner(
                   'Location permission is required to read the Wi-Fi SSID.',
-                  level: BannerLevel.warning,
+                  level: BannerLevel.error,
                 );
                 return;
               }
