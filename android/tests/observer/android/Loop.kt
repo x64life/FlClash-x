@@ -6,6 +6,7 @@ object Build {
     }
 
     object VERSION_CODES {
+        const val Q = 29
         const val O = 26
         const val P = 28
         const val S = 31
