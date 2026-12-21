@@ -2,6 +2,7 @@
 ///
 /// Kept independent from platform and provider APIs so matching and transition
 /// decisions can be tested without starting Android services.
+/// Configuration values are serialized independently of subscription profiles.
 const String defaultHomeNetworkSsid = 'CJ-Home';
 const String defaultHomeLanProxyGroup = 'Home-LAN';
 const String defaultHomeLanDirectOutbound = 'DIRECT';
