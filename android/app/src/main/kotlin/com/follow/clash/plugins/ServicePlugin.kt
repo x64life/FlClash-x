@@ -50,6 +50,10 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         when (call.method) {
             "init" -> initialize(result)
             "session" -> attachSession(call, result)
+            "getNetworkStatus" -> {
+                val status = NetworkObserver.currentNetworkStatus()
+                result.success(mapOf("transport" to status.transport, "ssid" to status.ssid))
+            }
             else -> result.notImplemented()
         }
     }
