@@ -625,6 +625,82 @@ class NetworkOptionsSection extends ConsumerWidget {
   }
 }
 
+
+class HomeNetworkSection extends ConsumerWidget {
+  const HomeNetworkSection({super.key});
+
+  void _save(WidgetRef ref, HomeNetworkConfig config) {
+    ref.read(homeNetworkConfigProvider.notifier).update(config);
+    ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(homeNetworkConfigProvider);
+    Widget editItem(String title, String value, void Function(String) save) {
+      return ListItem.input(
+        title: Text(title),
+        subtitle: Text(value.replaceAll('\n', ', ')),
+        dialogTitle: title,
+        value: value,
+        onChanged: (next) {
+          if (next != null) save(next);
+        },
+      );
+    }
+
+    return generateSection(
+      title: 'Home network auto switch',
+      items: [
+        ConfigToggleItem(
+          title: (l) => 'Enable',
+          selector: homeNetworkConfigProvider.select((state) => state.enabled),
+          onChanged: (ref, enabled) {
+            final current = ref.read(homeNetworkConfigProvider);
+            _save(ref, current.copyWith(enabled: enabled));
+          },
+        ),
+        editItem(
+          'Home Wi-Fi SSIDs',
+          config.homeSsids.join('\n'),
+          (value) => _save(
+            ref,
+            config.copyWith(
+              homeSsids: value.split('\n').map((item) => item.trim()).where((item) => item.isNotEmpty).toList(),
+            ),
+          ),
+        ),
+        editItem(
+          'LAN CIDRs',
+          config.lanCidrs.join('\n'),
+          (value) => _save(
+            ref,
+            config.copyWith(
+              lanCidrs: value.split('\n').map((item) => item.trim()).where((item) => item.isNotEmpty).toList(),
+            ),
+          ),
+        ),
+        editItem(
+          'Proxy group',
+          config.proxyGroup,
+          (value) => _save(ref, config.copyWith(proxyGroup: value.trim())),
+        ),
+        editItem(
+          'Home outbound',
+          config.homeProxy,
+          (value) => _save(ref, config.copyWith(homeProxy: value.trim())),
+        ),
+        editItem(
+          'Away outbound',
+          config.awayProxy,
+          (value) => _save(ref, config.copyWith(awayProxy: value.trim())),
+        ),
+      ],
+      footer: 'When connected to a configured home SSID, the home outbound is selected. Other readable Wi-Fi SSIDs select the away outbound. Unknown SSID values do not change the current selection.',
+    );
+  }
+}
+
 class NetworkListView extends StatelessWidget {
   const NetworkListView({super.key});
 
@@ -635,6 +711,7 @@ class NetworkListView extends StatelessWidget {
         if (system.isAndroid) const VpnSections(),
         if (system.isDesktop) const SystemProxySection(),
         const NetworkOptionsSection(),
+        if (system.isAndroid) const HomeNetworkSection(),
         TunSection(
           isDesktop: system.isDesktop,
           isLinux: system.isLinux,
