@@ -627,7 +627,6 @@ class NetworkOptionsSection extends ConsumerWidget {
   }
 }
 
-
 class HomeNetworkSection extends ConsumerWidget {
   const HomeNetworkSection({super.key});
 
@@ -679,7 +678,11 @@ class HomeNetworkSection extends ConsumerWidget {
           (value) => _save(
             ref,
             config.copyWith(
-              homeSsids: value.split('\n').map((item) => item.trim()).where((item) => item.isNotEmpty).toList(),
+              homeSsids: value
+                  .split('\n')
+                  .map((item) => item.trim())
+                  .where((item) => item.isNotEmpty)
+                  .toList(),
             ),
           ),
         ),
@@ -689,7 +692,11 @@ class HomeNetworkSection extends ConsumerWidget {
           (value) => _save(
             ref,
             config.copyWith(
-              lanCidrs: value.split('\n').map((item) => item.trim()).where((item) => item.isNotEmpty).toList(),
+              lanCidrs: value
+                  .split('\n')
+                  .map((item) => item.trim())
+                  .where((item) => item.isNotEmpty)
+                  .toList(),
             ),
           ),
         ),
@@ -709,7 +716,8 @@ class HomeNetworkSection extends ConsumerWidget {
           (value) => _save(ref, config.copyWith(awayProxy: value.trim())),
         ),
       ],
-      footer: 'When connected to a configured home SSID, the home outbound is selected. Other readable Wi-Fi SSIDs select the away outbound. Unknown SSID values do not change the current selection.',
+      footer:
+          'When connected to a configured home SSID, the home outbound is selected. Other readable Wi-Fi SSIDs select the away outbound. Unknown SSID values do not change the current selection.',
     );
   }
 }
