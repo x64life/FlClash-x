@@ -180,7 +180,7 @@ object NetworkObserver {
         }
     }
 
-    private fun normalizeSsid(value: String?): String? = value?.removeSurrounding("\\\"")?.takeIf {
+    private fun normalizeSsid(value: String?): String? = value?.removeSurrounding("\"")?.takeIf {
         it.isNotBlank() && it != WifiManager.UNKNOWN_SSID && it != "0x"
     }
 
