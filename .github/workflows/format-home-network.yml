@@ -1,7 +1,12 @@
 name: Format home network Dart files
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [feature/xxx]
+    paths:
+      - lib/common/wifi_auto_switch.dart
+      - lib/plugins/service.dart
+      - test/common/wifi_auto_switch_test.dart
 
 permissions:
   contents: write
