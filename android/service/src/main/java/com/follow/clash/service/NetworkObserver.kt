@@ -59,7 +59,9 @@ object NetworkObserver {
     private val handler by lazy {
         Handler(HandlerThread("NetworkObserve").apply { start() }.looper)
     }
+    @Volatile
     private var selected: Network? = null
+    @Volatile
     private var selectedCapabilities: NetworkCapabilities? = null
     private var lastNetworkStatus: NetworkStatus? = null
     private var properties: LinkProperties? = null
@@ -161,8 +163,15 @@ object NetworkObserver {
                 val backgroundGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
                     app.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
                 val ssid = if (fineGranted && backgroundGranted) {
-                    val info = capabilities.transportInfo as? WifiInfo
-                    normalizeSsid(info?.ssid)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        val info = capabilities.transportInfo as? WifiInfo
+                        normalizeSsid(info?.ssid)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        val manager = app.getSystemService(WifiManager::class.java)
+                        @Suppress("DEPRECATION")
+                        normalizeSsid(manager?.connectionInfo?.ssid)
+                    }
                 } else null
                 NetworkStatus("wifi", ssid)
             }
