@@ -81,14 +81,8 @@ void main() {
     );
 
     test('uses configured home and away outbound names', () {
-      expect(
-        homeNetworkProxyOf(HomeNetworkMode.home, config),
-        'LOCAL',
-      );
-      expect(
-        homeNetworkProxyOf(HomeNetworkMode.away, config),
-        'VPN-OUT',
-      );
+      expect(homeNetworkProxyOf(HomeNetworkMode.home, config), 'LOCAL');
+      expect(homeNetworkProxyOf(HomeNetworkMode.away, config), 'VPN-OUT');
     });
 
     test('keeps the last selection when SSID is unknown', () {
@@ -108,8 +102,7 @@ void main() {
     });
 
     test('reset allows the current selection to be applied again', () {
-      final guard = HomeNetworkTransitionGuard()
-        ..shouldApply('DIRECT');
+      final guard = HomeNetworkTransitionGuard()..shouldApply('DIRECT');
 
       guard.reset();
 
