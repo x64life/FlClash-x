@@ -633,6 +633,7 @@ class HomeNetworkSection extends ConsumerWidget {
   void _save(WidgetRef ref, HomeNetworkConfig config) {
     ref.read(homeNetworkConfigProvider.notifier).update(config);
     ref.read(setupActionProvider.notifier).applyProfileDebounce(force: true);
+    ref.read(setupActionProvider.notifier).applyHomeNetworkSelection();
   }
 
   @override
