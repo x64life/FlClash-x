@@ -6,6 +6,7 @@ import 'package:fl_clash/common/mitm_network.dart';
 import 'package:fl_clash/common/path.dart';
 import 'package:fl_clash/common/string.dart';
 import 'package:fl_clash/common/task.dart';
+import 'package:fl_clash/common/wifi_auto_switch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -221,6 +222,7 @@ final class PatchInputs {
     this.exitTargets = const {},
     this.mitmModules = const [],
     this.tailscale = defaultTailscale,
+    this.homeNetwork = const HomeNetworkConfig(),
   });
 
   final PatchClashConfig patchConfig;
@@ -236,6 +238,7 @@ final class PatchInputs {
   final Map<String, String> exitTargets;
   final List<MitmModuleSource> mitmModules;
   final Tailscale tailscale;
+  final HomeNetworkConfig homeNetwork;
 }
 
 List<PatchEntry> recipePatchOf(PatchInputs data) {
@@ -259,6 +262,7 @@ List<PatchEntry> recipePatchOf(PatchInputs data) {
         },
       ),
     ..._dnsAndNtpEntries(data),
+    ..._homeNetworkEntries(data.homeNetwork),
     ..._ruleEntries(data),
     ..._meshEntries(data),
   ];
@@ -482,6 +486,34 @@ Object _ruleItem(Rule rule, Map<String, String> targets) {
     if (rule.ruleAction.hasParams && (rule.src || rule.noResolve))
       'params': [if (rule.src) 'src', if (rule.noResolve) 'no-resolve'],
   };
+}
+
+Iterable<PatchEntry> _homeNetworkEntries(HomeNetworkConfig config) {
+  if (!config.enabled) return const [];
+  final group = config.proxyGroup.trim();
+  if (group.isEmpty ||
+      config.homeProxy.trim().isEmpty ||
+      config.awayProxy.trim().isEmpty) {
+    return const [];
+  }
+  final cidrs = config.lanCidrs
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty);
+  return [
+    PatchEntry.append(['proxy-groups'], [
+      {
+        'name': group,
+        'type': 'select',
+        'proxies': [config.homeProxy, config.awayProxy],
+      },
+    ]),
+    if (cidrs.isNotEmpty)
+      PatchEntry.prepend([
+        'rules',
+      ], [
+        for (final cidr in cidrs) 'IP-CIDR,$cidr,$group,no-resolve',
+      ]),
+  ];
 }
 
 Iterable<PatchEntry> _ruleEntries(PatchInputs data) {
