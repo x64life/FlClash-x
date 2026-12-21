@@ -75,6 +75,7 @@ class SetupProfileBuilder {
           authentication: inputs.authentication.credentials,
           exitTargets: setupState.exitTargets,
           mitmModules: setupState.mitmModules,
+          homeNetwork: await _loadHomeNetworkConfig(),
           tailscale: await inputs.tailscale.withDefaultHostname(
             () => _ref.read(tailnetDefaultHostnameProvider.future),
           ),
@@ -82,6 +83,12 @@ class SetupProfileBuilder {
       ),
       hostEffects: !_ref.read(isDeveloperBuildProvider),
     );
+  }
+
+  Future<HomeNetworkConfig> _loadHomeNetworkConfig() async {
+    final notifier = _ref.read(homeNetworkConfigProvider.notifier);
+    await notifier.load();
+    return _ref.read(homeNetworkConfigProvider);
   }
 
   /// A custom profile's proxies, groups and rules, or nothing without a
