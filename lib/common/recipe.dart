@@ -501,19 +501,23 @@ Iterable<PatchEntry> _homeNetworkEntries(HomeNetworkConfig config) {
       .where((value) => value.isNotEmpty);
   return [
     PatchEntry.fill(['proxy-groups']),
-    PatchEntry.append(['proxy-groups'], [
-      {
-        'name': group,
-        'type': 'select',
-        'proxies': [config.homeProxy, config.awayProxy],
-      },
-    ]),
+    PatchEntry.append(
+      ['proxy-groups'],
+      [
+        {
+          'name': group,
+          'type': 'select',
+          'proxies': [config.homeProxy, config.awayProxy],
+        },
+      ],
+    ),
     if (cidrs.isNotEmpty)
-      PatchEntry.prepend([
-        'rules',
-      ], [
-        for (final cidr in cidrs) 'IP-CIDR,$cidr,$group,no-resolve',
-      ]),
+      PatchEntry.prepend(
+        ['rules'],
+        [
+          for (final cidr in cidrs) 'IP-CIDR,$cidr,$group,no-resolve',
+        ],
+      ),
   ];
 }
 
