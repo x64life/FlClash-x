@@ -303,6 +303,23 @@ class Service {
 
   void addListener(ServiceListener listener) {
     _listeners.add(listener);
+    unawaited(
+      methodChannel
+          .invokeMapMethod<String, dynamic>('getNetworkStatus')
+          .then((data) {
+            if (data == null || !_listeners.contains(listener)) return;
+            final transport = data['transport'];
+            if (transport is String) {
+              listener.onNetworkChanged(transport, data['ssid'] as String?);
+            }
+          })
+          .catchError((Object error) {
+            commonPrint.log(
+              'Unable to read Android network status: $error',
+              logLevel: LogLevel.debug,
+            );
+          }),
+    );
   }
 
   void removeListener(ServiceListener listener) {
