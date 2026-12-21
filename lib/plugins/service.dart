@@ -65,6 +65,9 @@ abstract mixin class ServiceListener {
   Future<bool> onServiceStart() async => false;
 
   void onUsageKept() {}
+
+  /// Physical network status; a null SSID means Android could not disclose it.
+  void onNetworkChanged(String transport, String? ssid) {}
 }
 
 class Service {
@@ -172,6 +175,16 @@ class Service {
           break;
         case 'usageKept':
           _dispatch('usage report', (listener) => listener.onUsageKept());
+          break;
+        case 'networkChanged':
+          final data = call.arguments as Map<Object?, Object?>;
+          final transport = data['transport'];
+          if (transport is String) {
+            _dispatch(
+              'network status',
+              (listener) => listener.onNetworkChanged(transport, data['ssid'] as String?),
+            );
+          }
           break;
         default:
           throw MissingPluginException();
