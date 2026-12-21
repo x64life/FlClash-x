@@ -16,6 +16,7 @@ public final class NetworkCapabilities {
     public static final int NET_CAPABILITY_FOREGROUND = 19;
 
     private final int transport;
+    private Object transportInfo;
 
     public NetworkCapabilities(int transport) {
         this.transport = transport;
@@ -32,5 +33,13 @@ public final class NetworkCapabilities {
                     NET_CAPABILITY_FOREGROUND, NET_CAPABILITY_VALIDATED -> true;
             default -> false;
         };
+    }
+
+    public Object getTransportInfo() {
+        return transportInfo;
+    }
+
+    public void setTransportInfo(Object value) {
+        transportInfo = value;
     }
 }
