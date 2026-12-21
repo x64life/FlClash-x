@@ -192,7 +192,6 @@ List<Override> buildConfigOverrides(Config config) {
   ];
 }
 
-
 /// User-owned home-network switching configuration, stored independently of
 /// subscription profiles and profile backups.
 final homeNetworkConfigProvider =
