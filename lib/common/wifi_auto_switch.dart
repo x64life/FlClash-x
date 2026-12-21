@@ -10,8 +10,10 @@ const String homeLanCidr = '192.168.88.0/24';
 enum HomeNetworkMode {
   /// SSID could not be read. Keep the last applied selection.
   unknown,
+
   /// The configured home SSID is connected.
   home,
+
   /// A different Wi-Fi network is connected.
   away,
 }
