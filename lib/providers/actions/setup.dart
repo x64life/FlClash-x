@@ -34,7 +34,13 @@ class SetupAction extends _$SetupAction
 
   /// Re-evaluate the current network after the user edits home-network rules.
   void applyHomeNetworkSelection() {
-    _homeNetworkListener.applyCurrent();
+    unawaited(() async {
+      final nativeService = service;
+      if (nativeService != null) {
+        await nativeService.refreshNetworkStatus();
+      }
+      _homeNetworkListener.applyCurrent();
+    }());
   }
 
   DateTime? _confirmedStart;
