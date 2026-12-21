@@ -28,7 +28,9 @@ class SetupAction extends _$SetupAction
       nativeService.addListener(_homeNetworkListener);
       _homeNetworkListening = true;
       unawaited(nativeService.refreshNetworkStatus());
-      ref.onDispose(() => nativeService.removeListener(_homeNetworkListener));
+      ref.onDispose(
+        () => nativeService.removeListener(_homeNetworkListener),
+      );
     }
   }
 
