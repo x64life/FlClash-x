@@ -84,9 +84,8 @@ class SetupAction extends _$SetupAction
     _pendingForceApply = false;
   }
 
-  late final AndroidRun? _android = switch (ref.read(isDeveloperBuildProvider)
-      ? null
-      : _core.androidService) {
+  late final AndroidRun? _android =
+      switch (ref.read(isDeveloperBuildProvider) ? null : _core.androidService) {
     final service? => AndroidRun(
       _runs,
       ref,
