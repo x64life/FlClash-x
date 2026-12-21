@@ -11,7 +11,7 @@ const String defaultHomeLanCidr = '192.168.88.0/24';
 
 class HomeNetworkConfig {
   const HomeNetworkConfig({
-    this.enabled = true,
+    this.enabled = false,
     this.homeSsids = const [defaultHomeNetworkSsid],
     this.lanCidrs = const [defaultHomeLanCidr],
     this.proxyGroup = defaultHomeLanProxyGroup,
@@ -68,7 +68,7 @@ class HomeNetworkConfig {
         : fallback;
 
     return HomeNetworkConfig(
-      enabled: json['enabled'] is bool ? json['enabled'] as bool : true,
+      enabled: json['enabled'] is bool ? json['enabled'] as bool : false,
       homeSsids: strings(json['home-ssids'], const [defaultHomeNetworkSsid]),
       lanCidrs: strings(json['lan-cidrs'], const [defaultHomeLanCidr]),
       proxyGroup: name('proxy-group', defaultHomeLanProxyGroup),
