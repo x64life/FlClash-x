@@ -7,6 +7,7 @@ import 'package:fl_clash/common/future.dart';
 import 'package:fl_clash/common/print.dart';
 import 'package:fl_clash/common/string.dart';
 import 'package:fl_clash/common/system_dns.dart';
+import 'package:fl_clash/common/wifi_auto_switch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
@@ -136,6 +137,31 @@ class Preferences {
       );
       return;
     }
+  }
+
+  Future<HomeNetworkConfig> getHomeNetworkConfig() async {
+    try {
+      final preferences = await _store.value;
+      final raw = preferences?.getString('homeNetworkConfig');
+      if (raw == null || raw.isEmpty) return const HomeNetworkConfig();
+      final decoded = json.decode(raw);
+      if (decoded is! Map) return const HomeNetworkConfig();
+      return HomeNetworkConfig.fromJson(Map<String, Object?>.from(decoded));
+    } catch (error) {
+      commonPrint.log(
+        'getHomeNetworkConfig error: ${error.toString()}',
+        logLevel: LogLevel.warning,
+      );
+      return const HomeNetworkConfig();
+    }
+  }
+
+  Future<void> saveHomeNetworkConfig(HomeNetworkConfig config) async {
+    final preferences = await _store.value;
+    await preferences?.setString(
+      'homeNetworkConfig',
+      json.encode(config.toJson()),
+    );
   }
 
   Future<bool> saveConfig(Config config) async {
