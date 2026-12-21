@@ -500,6 +500,7 @@ Iterable<PatchEntry> _homeNetworkEntries(HomeNetworkConfig config) {
       .map((value) => value.trim())
       .where((value) => value.isNotEmpty);
   return [
+    PatchEntry.fill(['proxy-groups']),
     PatchEntry.append(['proxy-groups'], [
       {
         'name': group,
