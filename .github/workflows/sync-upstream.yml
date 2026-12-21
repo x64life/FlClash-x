@@ -3,11 +3,11 @@ name: Sync Upstream FlClash
 on:
   schedule:
     - cron: '0 18 * * *'
-
   workflow_dispatch:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: sync-upstream-main
@@ -16,9 +16,8 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout FlClash-x
+      - name: Checkout fork
         uses: actions/checkout@v4
         with:
           ref: main
@@ -29,18 +28,131 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Add upstream repository
+      - name: Fetch upstream and inspect divergence
+        id: compare
+        shell: bash
         run: |
+          set -euo pipefail
           git remote add upstream https://github.com/concord-net/FlClash.git
-
-      - name: Fetch upstream
-        run: |
+          git fetch origin main
           git fetch upstream main
+          fork_sha="$(git rev-parse origin/main)"
+          upstream_sha="$(git rev-parse upstream/main)"
+          echo "fork_sha=$fork_sha" >> "$GITHUB_OUTPUT"
+          echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+          if [[ "$fork_sha" == "$upstream_sha" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git merge-base --is-ancestor "$fork_sha" "$upstream_sha"; then
+            echo "::error title=Upstream divergence::origin/main is not an ancestor of upstream/main. No branch was modified."
+            exit 1
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Check and merge upstream
+      - name: Create upstream changelog
+        if: steps.compare.outputs.changed == 'true'
+        shell: bash
         run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/upstream-logs"
+          log_file="$RUNNER_TEMP/upstream-logs/upstream-$(date -u '+%Y-%m-%d-%H%M%S').md"
+          {
+            echo "# FlClash upstream update"
+            echo
+            echo "- Source: https://github.com/concord-net/FlClash"
+            echo "- Sync time (UTC): $(date -u '+%Y-%m-%d %H:%M:%S')"
+            echo "- Previous fork commit: ${{ steps.compare.outputs.fork_sha }}"
+            echo "- Upstream commit: ${{ steps.compare.outputs.upstream_sha }}"
+            echo
+            echo "## Upstream commits"
+            echo
+            git log --reverse --format='- %h | %ad | %an | %s' --date=short \
+              "${{ steps.compare.outputs.fork_sha }}..${{ steps.compare.outputs.upstream_sha }}"
+          } > "$log_file"
+          echo "CHANGELOG_FILE=$log_file" >> "$GITHUB_ENV"
+
+      - name: Fast-forward fork main
+        if: steps.compare.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git switch main
           git merge --ff-only upstream/main
-
-      - name: Push to origin
-        run: |
           git push origin main
+
+      - name: Append changelog to upstream-log branch
+        if: steps.compare.outputs.changed == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          logrepo="$RUNNER_TEMP/upstream-log-repo"
+          mkdir -p "$logrepo"
+          git -C "$logrepo" init
+          git -C "$logrepo" config user.name "github-actions[bot]"
+          git -C "$logrepo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$logrepo" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads origin upstream-log >/dev/null 2>&1; then
+            git -C "$logrepo" fetch origin upstream-log
+            git -C "$logrepo" switch -c upstream-log --track origin/upstream-log
+          else
+            git -C "$logrepo" switch --orphan upstream-log
+          fi
+          mkdir -p "$logrepo/logs"
+          cp "$CHANGELOG_FILE" "$logrepo/logs/"
+          git -C "$logrepo" add logs
+          git -C "$logrepo" commit -m "docs: record FlClash upstream update"
+          git -C "$logrepo" push origin upstream-log
+
+      - name: Write run summary
+        if: always()
+        run: |
+          {
+            echo "## FlClash upstream sync"
+            echo
+            echo "- Fork commit: `${{ steps.compare.outputs.fork_sha }}`"
+            echo "- Upstream commit: `${{ steps.compare.outputs.upstream_sha }}`"
+            echo "- Changes detected: `${{ steps.compare.outputs.changed }}`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Notify sync failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "[CI] FlClash upstream sync failed";
+            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            try {
+              const found = await github.rest.issues.listForRepo({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                state: "open",
+                per_page: 100
+              });
+              const existing = found.data.find(i => !i.pull_request && i.title === title);
+              const body = [
+                "Automatic upstream synchronization failed.",
+                "",
+                `Workflow run: ${runUrl}`,
+                "",
+                "Inspect the failed job logs. The workflow never force-pushes divergent history."
+              ].join("\n");
+              if (existing) {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: existing.number,
+                  body
+                });
+              } else {
+                await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title,
+                  body
+                });
+              }
+            } catch (error) {
+              core.warning(`Could not create/update an Issue. Enable Issues in repository Settings to use issue notifications. Run: ${runUrl}. Cause: ${error.message}`);
+            }
