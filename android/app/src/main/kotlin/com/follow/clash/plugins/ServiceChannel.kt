@@ -4,6 +4,7 @@ import com.follow.clash.ServiceStateMachine
 import com.follow.clash.common.Components
 import com.follow.clash.common.RunId
 import com.follow.clash.models.SharedState
+import com.follow.clash.service.NetworkStatus
 import com.google.gson.Gson
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -188,6 +189,16 @@ internal class ServiceChannel(
     fun reportUsageKept() {
         scope.launch(Dispatchers.Main) {
             machine.spool.written.collect { channel.invokeMethod("usageKept", null) }
+        }
+    }
+
+    internal fun notifyNetworkChanged(status: NetworkStatus) {
+        scope.launch(Dispatchers.Main) {
+            if (detached) return@launch
+            channel.invokeMethod(
+                "networkChanged",
+                mapOf("transport" to status.transport, "ssid" to status.ssid),
+            )
         }
     }
 
