@@ -22,6 +22,10 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     @Volatile
     private var dartSession = 0L
 
+    private val networkChanged: () -> Unit = {
+        serviceChannel.notifyNetworkChanged(NetworkObserver.currentNetworkStatus())
+    }
+
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         // The main thread is also Flutter's UI thread, where "init" would load it.
@@ -32,9 +36,11 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         serviceChannel =
             ServiceChannel(binding.binaryMessenger, ServiceState.machine, scope, onPluginCall = this)
         serviceChannel.reportUsageKept()
+        NetworkObserver.addListener(networkChanged)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        NetworkObserver.removeListener(networkChanged)
         serviceChannel.detach()
         scope.cancel()
         closeDartSession()
@@ -50,6 +56,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     private fun initialize(result: MethodChannel.Result) {
         NetworkObserver.start()
+        serviceChannel.notifyNetworkChanged(NetworkObserver.currentNetworkStatus())
         scope.launch {
             runCatching { Core.load() }
                 .onSuccess { result.success("") }
