@@ -222,7 +222,7 @@ final class PatchInputs {
     this.exitTargets = const {},
     this.mitmModules = const [],
     this.tailscale = defaultTailscale,
-    this.homeNetwork = const HomeNetworkConfig(),
+    this.homeNetwork = const HomeNetworkConfig(enabled: false),
   });
 
   final PatchClashConfig patchConfig;
