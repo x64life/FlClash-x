@@ -247,6 +247,31 @@ class Service {
   Future<void> cancel(int revision) =>
       methodChannel.invokeMethod<void>('cancel', {'revision': revision});
 
+  /// Reads the current physical network after a listener attaches; the
+  /// native service may have published its initial event before Flutter did.
+  Future<void> refreshNetworkStatus() async {
+    try {
+      final data = await methodChannel.invokeMapMethod<String, dynamic>(
+        'getNetworkStatus',
+      );
+      final transport = data?['transport'];
+      if (transport is! String) return;
+      final ssid = data?['ssid'];
+      _dispatch(
+        'network status',
+        (listener) => listener.onNetworkChanged(
+          transport,
+          ssid is String ? ssid : null,
+        ),
+      );
+    } catch (error) {
+      commonPrint.log(
+        'Unable to refresh physical network status: $error',
+        logLevel: LogLevel.debug,
+      );
+    }
+  }
+
   Future<String> init() async {
     return await methodChannel.invokeMethod<String>('init') ?? '';
   }
