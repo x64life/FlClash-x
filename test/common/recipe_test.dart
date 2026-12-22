@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/common/wifi_auto_switch.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -160,7 +161,7 @@ void main() {
         ),
       );
 
-      expect(config['proxy-groups'].map((group) => group['name']), [
+      expect(config['proxy-groups'].map((group) => group['name']).toList(), [
         'Original',
         'Home-LAN',
       ]);
