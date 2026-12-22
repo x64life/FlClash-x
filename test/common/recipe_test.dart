@@ -134,6 +134,69 @@ void main() {
     },
   );
 
+  group('home network', () {
+    composedTest('injects the configured group and prepends LAN rules', () async {
+      final config = await composedWithPatch(
+        {
+          'proxies': [
+            {'name': 'Home-WG', 'type': 'direct'},
+          ],
+          'proxy-groups': [
+            {
+              'name': 'Original',
+              'type': 'select',
+              'proxies': ['DIRECT'],
+            },
+          ],
+          'rules': ['MATCH,DIRECT'],
+        },
+        homeNetwork: const HomeNetworkConfig(
+          enabled: true,
+          homeSsids: ['CJ-Home', 'CJ-Home-5G'],
+          lanCidrs: ['192.168.88.0/24', '10.20.0.0/16'],
+          proxyGroup: 'Home-LAN',
+          homeProxy: 'DIRECT',
+          awayProxy: 'Home-WG',
+        ),
+      );
+
+      expect(config['proxy-groups'].map((group) => group['name']), [
+        'Original',
+        'Home-LAN',
+      ]);
+      expect(config['proxy-groups'].last, {
+        'name': 'Home-LAN',
+        'type': 'select',
+        'proxies': ['DIRECT', 'Home-WG'],
+      });
+      expect(config['rules'], [
+        'IP-CIDR,192.168.88.0/24,Home-LAN,no-resolve',
+        'IP-CIDR,10.20.0.0/16,Home-LAN,no-resolve',
+        'MATCH,DIRECT',
+      ]);
+    });
+
+    composedTest('does not inject anything while disabled', () async {
+      final config = await composedWithPatch(
+        {'rules': ['MATCH,DIRECT']},
+        homeNetwork: const HomeNetworkConfig(enabled: false),
+      );
+
+      expect(config['rules'], ['MATCH,DIRECT']);
+      expect(config.containsKey('proxy-groups'), isFalse);
+    });
+
+    composedTest('refuses a configured outbound missing from the profile', () async {
+      await expectLater(
+        composedWithPatch(
+          {'rules': ['MATCH,DIRECT']},
+          homeNetwork: const HomeNetworkConfig(enabled: true),
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
+
   composedTest('the app setting owns the geo updater', () async {
     final config = await composedWithPatch(
       {'geo-auto-update': true, 'geo-update-interval': 6},
