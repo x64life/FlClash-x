@@ -68,6 +68,7 @@ Future<Map<String, dynamic>> composedWithPatch(
   Map<String, String> exitTargets = const {},
   List<MitmModuleSource> mitmModules = const [],
   Tailscale tailscale = defaultTailscale,
+  HomeNetworkConfig homeNetwork = const HomeNetworkConfig(enabled: false),
 }) => composedByCore(
   source,
   android: os == 'android',
@@ -83,6 +84,7 @@ Future<Map<String, dynamic>> composedWithPatch(
       exitTargets: exitTargets,
       mitmModules: mitmModules,
       tailscale: tailscale,
+      homeNetwork: homeNetwork,
     ),
   ),
 );
