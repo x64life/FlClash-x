@@ -84,17 +84,18 @@ class SetupAction extends _$SetupAction
     _pendingForceApply = false;
   }
 
-  late final AndroidRun? _android =
-      switch (ref.read(isDeveloperBuildProvider) ? null : _core.androidService) {
-        final service? => AndroidRun(
-          _runs,
-          ref,
-          service,
-          resetTraffic: _resetTraffic,
-          dropPendingApply: _dropPendingApply,
-        ),
-        null => null,
-      };
+  late final AndroidRun? _android = switch (ref.read(isDeveloperBuildProvider)
+      ? null
+      : _core.androidService) {
+    final service? => AndroidRun(
+      _runs,
+      ref,
+      service,
+      resetTraffic: _resetTraffic,
+      dropPendingApply: _dropPendingApply,
+    ),
+    null => null,
+  };
 
   /// Whether a Core restart ends the run, leaving the fresh Core to be told of it.
   bool get _endsWithCore => _android == null;
@@ -758,4 +759,3 @@ class SetupAction extends _$SetupAction
     return fallback;
   }
 }
-
