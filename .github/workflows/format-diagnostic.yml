@@ -1,0 +1,33 @@
+name: Dart format diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/xxx]
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/xxx
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+      - name: Resolve package configuration
+        run: flutter pub get
+      - name: Format recipe test
+        run: dart format test/common/recipe_test.dart
+      - name: Commit formatter output
+        run: |
+          if git diff --quiet; then
+            echo "No formatting changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add test/common/recipe_test.dart
+          git commit -m "style: format home network recipe tests with package config"
+          git push origin HEAD:feature/xxx
