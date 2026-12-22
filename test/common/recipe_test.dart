@@ -136,66 +136,70 @@ void main() {
   );
 
   group('home network', () {
-    composedTest('injects the configured group and prepends LAN rules', () async {
-      final config = await composedWithPatch(
-        {
-          'proxies': [
-            {'name': 'Home-WG', 'type': 'direct'},
-          ],
-          'proxy-groups': [
-            {
-              'name': 'Original',
-              'type': 'select',
-              'proxies': ['DIRECT'],
-            },
-          ],
-          'rules': ['MATCH,DIRECT'],
-        },
-        homeNetwork: const HomeNetworkConfig(
-          enabled: true,
-          homeSsids: ['CJ-Home', 'CJ-Home-5G'],
-          lanCidrs: ['192.168.88.0/24', '10.20.0.0/16'],
-          proxyGroup: 'Home-LAN',
-          homeProxy: 'DIRECT',
-          awayProxy: 'Home-WG',
-        ),
-      );
+    composedTest(
+      'injects the configured group and prepends LAN rules',
+      () async {
+        final config = await composedWithPatch(
+          {
+            'proxies': [
+              {'name': 'Home-WG', 'type': 'direct'},
+            ],
+            'proxy-groups': [
+              {
+                'name': 'Original',
+                'type': 'select',
+                'proxies': ['DIRECT'],
+              },
+            ],
+            'rules': ['MATCH,DIRECT'],
+          },
+          homeNetwork: const HomeNetworkConfig(
+            enabled: true,
+            homeSsids: ['CJ-Home', 'CJ-Home-5G'],
+            lanCidrs: ['192.168.88.0/24', '10.20.0.0/16'],
+            proxyGroup: 'Home-LAN',
+            homeProxy: 'DIRECT',
+            awayProxy: 'Home-WG',
+          ),
+        );
 
-      expect(config['proxy-groups'].map((group) => group['name']).toList(), [
-        'Original',
-        'Home-LAN',
-      ]);
-      expect(config['proxy-groups'].last, {
-        'name': 'Home-LAN',
-        'type': 'select',
-        'proxies': ['DIRECT', 'Home-WG'],
-      });
-      expect(config['rules'], [
-        'IP-CIDR,192.168.88.0/24,Home-LAN,no-resolve',
-        'IP-CIDR,10.20.0.0/16,Home-LAN,no-resolve',
-        'MATCH,DIRECT',
-      ]);
-    });
+        expect(config['proxy-groups'].map((group) => group['name']).toList(), [
+          'Original',
+          'Home-LAN',
+        ]);
+        expect(config['proxy-groups'].last, {
+          'name': 'Home-LAN',
+          'type': 'select',
+          'proxies': ['DIRECT', 'Home-WG'],
+        });
+        expect(config['rules'], [
+          'IP-CIDR,192.168.88.0/24,Home-LAN,no-resolve',
+          'IP-CIDR,10.20.0.0/16,Home-LAN,no-resolve',
+          'MATCH,DIRECT',
+        ]);
+      },
+    );
 
     composedTest('does not inject anything while disabled', () async {
-      final config = await composedWithPatch(
-        {'rules': ['MATCH,DIRECT']},
-        homeNetwork: const HomeNetworkConfig(enabled: false),
-      );
+      final config = await composedWithPatch({
+        'rules': ['MATCH,DIRECT'],
+      }, homeNetwork: const HomeNetworkConfig(enabled: false));
 
       expect(config['rules'], ['MATCH,DIRECT']);
       expect(config.containsKey('proxy-groups'), isFalse);
     });
 
-    composedTest('refuses a configured outbound missing from the profile', () async {
-      await expectLater(
-        composedWithPatch(
-          {'rules': ['MATCH,DIRECT']},
-          homeNetwork: const HomeNetworkConfig(enabled: true),
-        ),
-        throwsA(isA<StateError>()),
-      );
-    });
+    composedTest(
+      'refuses a configured outbound missing from the profile',
+      () async {
+        await expectLater(
+          composedWithPatch({
+            'rules': ['MATCH,DIRECT'],
+          }, homeNetwork: const HomeNetworkConfig(enabled: true)),
+          throwsA(isA<StateError>()),
+        );
+      },
+    );
   });
 
   composedTest('the app setting owns the geo updater', () async {
@@ -471,50 +475,47 @@ void main() {
       expect(config['mitm']['ca-fingerprint'], 'AB:CD');
     });
 
-    composedTest(
-      'modules are handed to the Core with their values, files and the text read',
-      () async {
-        final config = await composedWithPatch(
-          {
-            'rules': ['MATCH,DIRECT'],
-          },
-          patchConfig: const PatchClashConfig(
-            mitm: Mitm(enable: true, hostname: ['-own.example.com']),
+    composedTest('modules are handed to the Core with their values, files and the text read', () async {
+      final config = await composedWithPatch(
+        {
+          'rules': ['MATCH,DIRECT'],
+        },
+        patchConfig: const PatchClashConfig(
+          mitm: Mitm(enable: true, hostname: ['-own.example.com']),
+        ),
+        mitmModules: const [
+          MitmModuleSource(
+            name: '7',
+            path: 'modules/7.sgmodule',
+            text: '#!name=seven',
+            arguments: {'Host': '*.example.com'},
+            attachments: {'own.js': 'ab12.js'},
           ),
-          mitmModules: const [
-            MitmModuleSource(
-              name: '7',
-              path: 'modules/7.sgmodule',
-              text: '#!name=seven',
-              arguments: {'Host': '*.example.com'},
-              attachments: {'own.js': 'ab12.js'},
-            ),
-            MitmModuleSource(
-              name: '8',
-              path: 'modules/8.plugin',
-              text: '#!name=agreed',
-            ),
-            MitmModuleSource(name: '9', path: 'modules/9.sgmodule'),
-          ],
-        );
-        final mitm = config['mitm'] as Map<String, dynamic>;
+          MitmModuleSource(
+            name: '8',
+            path: 'modules/8.plugin',
+            text: '#!name=agreed',
+          ),
+          MitmModuleSource(name: '9', path: 'modules/9.sgmodule'),
+        ],
+      );
+      final mitm = config['mitm'] as Map<String, dynamic>;
 
-        expect(mitm['hostname'], ['-own.example.com']);
-        expect(mitm['modules'], [
-          {
-            'name': '7',
-            'text': '#!name=seven',
-            'arguments': {'Host': '*.example.com'},
-            'attachments': {'own.js': 'ab12.js'},
-          },
-          {'name': '8', 'text': '#!name=agreed'},
-          {'name': '9', 'path': 'modules/9.sgmodule', 'enabled': false},
-        ]);
-        expect(mitm['module-language'], isA<String>());
-        expect(mitm, isNot(contains('module-policy')));
-        expect(config['rules'], ['MATCH,DIRECT']);
-      },
-    );
+      expect(mitm['hostname'], ['-own.example.com']);
+      expect(mitm['modules'], [
+        {
+          'name': '7',
+          'text': '#!name=seven',
+          'arguments': {'Host': '*.example.com'},
+          'attachments': {'own.js': 'ab12.js'},
+        },
+        {'name': '8', 'text': '#!name=agreed'},
+        {'name': '9', 'path': 'modules/9.sgmodule', 'enabled': false},
+      ]);
+      expect(mitm['module-language'], isA<String>());
+      expect(mitm, isNot(contains('module-policy')));
+      expect(config['rules'], ['MATCH,DIRECT']);
+    });
 
     composedTest(
       'the module list goes only while MITM is on, empty or not',
