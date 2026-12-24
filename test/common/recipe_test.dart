@@ -475,47 +475,50 @@ void main() {
       expect(config['mitm']['ca-fingerprint'], 'AB:CD');
     });
 
-    composedTest('modules are handed to the Core with their values, files and the text read', () async {
-      final config = await composedWithPatch(
-        {
-          'rules': ['MATCH,DIRECT'],
-        },
-        patchConfig: const PatchClashConfig(
-          mitm: Mitm(enable: true, hostname: ['-own.example.com']),
-        ),
-        mitmModules: const [
-          MitmModuleSource(
-            name: '7',
-            path: 'modules/7.sgmodule',
-            text: '#!name=seven',
-            arguments: {'Host': '*.example.com'},
-            attachments: {'own.js': 'ab12.js'},
+    composedTest(
+      'modules are handed to the Core with their values, files and the text read',
+      () async {
+        final config = await composedWithPatch(
+          {
+            'rules': ['MATCH,DIRECT'],
+          },
+          patchConfig: const PatchClashConfig(
+            mitm: Mitm(enable: true, hostname: ['-own.example.com']),
           ),
-          MitmModuleSource(
-            name: '8',
-            path: 'modules/8.plugin',
-            text: '#!name=agreed',
-          ),
-          MitmModuleSource(name: '9', path: 'modules/9.sgmodule'),
-        ],
-      );
-      final mitm = config['mitm'] as Map<String, dynamic>;
+          mitmModules: const [
+            MitmModuleSource(
+              name: '7',
+              path: 'modules/7.sgmodule',
+              text: '#!name=seven',
+              arguments: {'Host': '*.example.com'},
+              attachments: {'own.js': 'ab12.js'},
+            ),
+            MitmModuleSource(
+              name: '8',
+              path: 'modules/8.plugin',
+              text: '#!name=agreed',
+            ),
+            MitmModuleSource(name: '9', path: 'modules/9.sgmodule'),
+          ],
+        );
+        final mitm = config['mitm'] as Map<String, dynamic>;
 
-      expect(mitm['hostname'], ['-own.example.com']);
-      expect(mitm['modules'], [
-        {
-          'name': '7',
-          'text': '#!name=seven',
-          'arguments': {'Host': '*.example.com'},
-          'attachments': {'own.js': 'ab12.js'},
-        },
-        {'name': '8', 'text': '#!name=agreed'},
-        {'name': '9', 'path': 'modules/9.sgmodule', 'enabled': false},
-      ]);
-      expect(mitm['module-language'], isA<String>());
-      expect(mitm, isNot(contains('module-policy')));
-      expect(config['rules'], ['MATCH,DIRECT']);
-    });
+        expect(mitm['hostname'], ['-own.example.com']);
+        expect(mitm['modules'], [
+          {
+            'name': '7',
+            'text': '#!name=seven',
+            'arguments': {'Host': '*.example.com'},
+            'attachments': {'own.js': 'ab12.js'},
+          },
+          {'name': '8', 'text': '#!name=agreed'},
+          {'name': '9', 'path': 'modules/9.sgmodule', 'enabled': false},
+        ]);
+        expect(mitm['module-language'], isA<String>());
+        expect(mitm, isNot(contains('module-policy')));
+        expect(config['rules'], ['MATCH,DIRECT']);
+      },
+    );
 
     composedTest(
       'the module list goes only while MITM is on, empty or not',
